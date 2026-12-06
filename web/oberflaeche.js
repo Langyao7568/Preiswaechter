@@ -909,7 +909,7 @@ async function quelleTesten(knopf) {
     const form = knopf.form;
     const produkt = produktSuchdaten(form);
     if (!felderPruefen(editor.querySelectorAll("input, select"))) return;
-    if (produkt.name.trim() && !felderPruefen([form.elements.name, form.elements.ean, form.elements.suchbegriffe])) return;
+    if (!felderPruefen([form.elements.name, form.elements.ean, form.elements.suchbegriffe])) return;
 
     const stand = {};
     editor.testStand = stand;
@@ -917,7 +917,7 @@ async function quelleTesten(knopf) {
         quellenRueckmeldung(editor, "laeuft", "Quelle wird geprüft…");
         try {
             const test = await api("/api/quellen/testen", "POST", {quelle: quellenDaten(editor),
-                produkt: produkt.name.trim() ? produkt : null, produkt_id: form.dataset.id || null});
+                produkt, produkt_id: form.dataset.id || null});
             if (editor.testStand !== stand) return;
             const angebote = test.angebote ?? [];
             if (angebote.length) {

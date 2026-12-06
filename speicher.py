@@ -8,11 +8,12 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from uuid import uuid4
 
-from validierung import einstellungen_validieren, produkt_validieren
+from validierung import (
+    IMPORT_PRODUKT_ID, WHATSAPP_PLATZHALTER, einstellungen_validieren, produkt_aus_config, produkt_validieren,
+)
 
 
 DATENBANK = "preiswaechter.sqlite3"
-ALTPRODUKT_ID = "portasplit"
 STANDARD = {"intervall_minuten": 30, "whatsapp_modus": "lokal", "empfaenger": []}
 ZUSTANDSFELDER = ("quellen", "gemeldet", "preise", "whatsapp_offen")
 SCHEMA = """
@@ -155,7 +156,7 @@ class Speicher:
             einstellungen = STANDARD.copy()
             if config is not None:
                 try:
-                    einstellungen = self._altprodukt_importieren(db, config, zustand)
+                    einstellungen = self._config_importieren(db, config, zustand)
                 except ValueError as exc:
                     raise ValueError(f"Migration fehlgeschlagen: {exc}") from None
             elif zustand is not None:
@@ -165,34 +166,34 @@ class Speicher:
                 if original is not None:
                     db.execute("INSERT INTO migration VALUES (?, ?)", (name, original))
 
-    def _altprodukt_importieren(self, db, config, zustand):
-        quellen = config.get("quellen")
-        if isinstance(quellen, dict):
-            quellen = [{"name": name, "url": url, "land": "DE", "versand_nach_de": True}
-                       for name, url in quellen.items()]
-        produkt = produkt_validieren({"name": "Midea PortaSplit Cool", "preis_max": config.get("preis_max", 1299),
-                                     "ean": "4048164122301", "quellen": quellen})
-        modus = config.get("whatsapp_modus", "lokal")
+    def _config_importieren(self, db, config, zustand):
+        produkt = produkt_aus_config(config)
+        modus = config.get("whatsapp_modus", STANDARD["whatsapp_modus"])
         telefonfeld = "whatsapp_telefon" if modus == "callmebot" else "whatsapp_empfaenger"
         empfaenger = config.get(telefonfeld, "")
         if isinstance(empfaenger, str):
-            empfaenger = [empfaenger] if empfaenger.strip() else []
-        einstellungen = einstellungen_validieren({"intervall_minuten": config.get("intervall_minuten", 10),
-                                                 "whatsapp_modus": modus,
-                                                 "empfaenger": empfaenger})
+            empfaenger = [empfaenger] if empfaenger.strip() not in {"", WHATSAPP_PLATZHALTER} else []
+        einstellungen = einstellungen_validieren({
+            "intervall_minuten": config.get("intervall_minuten", STANDARD["intervall_minuten"]),
+            "whatsapp_modus": modus, "empfaenger": empfaenger,
+        })
         for feld in ("telegram_token", "telegram_chat_id", "whatsapp_telefon", "whatsapp_apikey"):
             if feld in config:
                 einstellungen[feld] = config[feld]
+        if produkt is None:
+            if zustand is not None:
+                raise ValueError("Für den Meldezustand in state.json fehlt ein Produkt in config.json.")
+            return einstellungen
         zustand = _alter_zustand() | (zustand or {})
         if not all(isinstance(zustand.get(feld), dict) for feld in ZUSTANDSFELDER):
             raise ValueError("state.json enthält einen ungültigen Meldezustand.")
         if not all(isinstance(status, dict) for status in zustand["quellen"].values()):
             raise ValueError("state.json enthält ungültige Quellenstatus.")
-        self._produkt_einfuegen(db, ALTPRODUKT_ID, produkt, zustand)
+        self._produkt_einfuegen(db, IMPORT_PRODUKT_ID, produkt, zustand)
         for haendler, preis in zustand["gemeldet"].items():
             # Der alte Zustand enthält einen Vergleichspreis ohne Versanddetails und Prüfzeit.
             daten = {"haendler": haendler, "preis": preis, "status": "migriert"}
-            db.execute("INSERT INTO treffer(produkt_id, daten) VALUES (?, ?)", (ALTPRODUKT_ID, _json(daten)))
+            db.execute("INSERT INTO treffer(produkt_id, daten) VALUES (?, ?)", (IMPORT_PRODUKT_ID, _json(daten)))
         return einstellungen
 
     @staticmethod

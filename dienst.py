@@ -191,7 +191,7 @@ class Preiswaechter:
             daten.update(blockversuche=status.blockversuche, blockiert_bis=status.blockiert_bis or None)
             return daten, angebote
 
-    def test_source(self, quelle, produkt=None):
+    def test_source(self, quelle, produkt):
         if self.offline:
             raise ValueError("Quellentests sind in diesem Testbetrieb deaktiviert.")
         if not self._quellentest.acquire(blocking=False):
@@ -409,7 +409,7 @@ class Preiswaechter:
         try:
             if self._sendezeit() > time.time():
                 raise ValueError("Der WhatsApp-Mindestabstand läuft noch. Bitte später erneut versuchen.")
-            gesendet = self._whatsapp_senden(einstellungen, nummern[0], "Testnachricht vom Preiswächter.")
+            gesendet = self._whatsapp_senden(einstellungen, nummern[0], waechter.TESTNACHRICHT)
         finally:
             self._whatsapp.release()
         return {"gesendet": gesendet, "meldung": "Testnachricht gesendet." if gesendet

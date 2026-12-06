@@ -9,6 +9,7 @@ from dienst import Preiswaechter
 from quellen import Angebot, Quellenfehler
 from speicher import Speicher
 from test_hilfen import DatenordnerTestCase
+from validierung import IMPORT_PRODUKT_ID
 
 
 def quelle(name="Shop", url="https://shop.example/produkt", **daten):
@@ -193,7 +194,8 @@ class DienstTests(DatenordnerTestCase):
 class MigrationsDienstTests(DatenordnerTestCase):
     def test_migrierter_treffer_bleibt_auch_nach_echter_pruefrunde_gemeldet(self):
         for name, daten in {
-            "config": {"preis_max": 1000, "quellen": [quelle()], "whatsapp_empfaenger": "+49123456000"},
+            "config": {"name": "Beispielgerät", "preis_max": 1000, "quellen": [quelle()],
+                       "whatsapp_empfaenger": "+49123456000"},
             "state": {"gemeldet": {"shop": "899.00"}, "quellen": {"Shop": {"shop": True}},
                       "preise": {"shop": "899.00"}, "whatsapp_offen": {}},
         }.items():
@@ -208,4 +210,4 @@ class MigrationsDienstTests(DatenordnerTestCase):
             dienst.versand_verarbeiten()
             senden.assert_not_called()
             anzeigen.assert_not_called()
-        self.assertEqual(len(speicher.produkt("portasplit")["trefferhistorie"]), 1)
+        self.assertEqual(len(speicher.produkt(IMPORT_PRODUKT_ID)["trefferhistorie"]), 1)

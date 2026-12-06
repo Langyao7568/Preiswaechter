@@ -9,8 +9,10 @@ from urllib.parse import urljoin, urlsplit
 
 from bs4 import Comment
 
-EAN = "4048164122301"
-MODELLNUMMER = "10002696"
+from validierung import IMPORT_PRODUKT_ID
+
+PORTASPLIT_EAN = "4048164122301"
+PORTASPLIT_MODELLNUMMER = "10002696"
 ZAHL_DE = r"\d+(?:\.\d{3})*(?:,\d{2}|,-)?"
 EURO = rf"(?:(?:€|\bEUR)\s*({ZAHL_DE})|({ZAHL_DE})\s*(?:€|EUR\b))"
 KEINE_NEUWARE = re.compile(
@@ -387,23 +389,17 @@ class Produktkennung:
                 return ean in gtins
             if produkt.get("sku") and (str(produkt["sku"]).strip().lstrip("0") or "0") == ean:
                 return True
-        if self.portasplit and str(produkt.get("mpn")) == MODELLNUMMER:
+        if self.portasplit and str(produkt.get("mpn")) == PORTASPLIT_MODELLNUMMER:
             return True
         return self.name_passt(name)
 
 
-PORTASPLIT_KENNUNG = Produktkennung("Midea PortaSplit Cool", EAN, portasplit=True)
-
-
 def produktkennung(produkt):
-    if produkt is None:
-        return PORTASPLIT_KENNUNG
     ean = produkt.get("ean")
     begriffe = tuple(produkt.get("suchbegriffe") or ())
-    return Produktkennung(
-        produkt["name"], ean, begriffe,
-        produkt.get("id") == "portasplit" and ean == EAN and not begriffe,
-    )
+    # Importierte Konfigurationen für dieses Modell erkennen weiterhin BTU-Angabe und Modellnummer.
+    portasplit = produkt.get("id") in ("portasplit", IMPORT_PRODUKT_ID) and ean == PORTASPLIT_EAN and not begriffe
+    return Produktkennung(produkt["name"], ean, begriffe, portasplit)
 
 
 def deutsches_versandziel(ziel):

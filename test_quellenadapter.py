@@ -8,6 +8,7 @@ from bs4 import BeautifulSoup
 
 from quellen import Angebot, Quellenfehler, abrufen, direkt_angebote
 from test_hilfen import DatenordnerTestCase
+from validierung import IMPORT_PRODUKT_ID
 
 
 URL = "https://shop.example.de/lautsprecher"
@@ -218,19 +219,25 @@ class QuellenadapterTests(DatenordnerTestCase):
         with self.assertRaises(Quellenfehler):
             direkt_angebote(seite, "Shop", URL, produkt=produkt | {"suchbegriffe": ["klangbox mini", "2. Generation"]})
 
-    def test_migrierter_portasplit_behaelt_die_variantenpruefung(self):
-        produkt = {"id": "portasplit", "name": "Klimaanlage", "ean": "4048164122301", "suchbegriffe": []}
+    def test_importierte_portasplit_behaelt_die_variantenpruefung(self):
+        produkt = {"name": "Klimaanlage", "ean": "4048164122301", "suchbegriffe": []}
         seite = html('''
-            <h1>Midea PortaSplit Mobile Klimaanlage (8.000 BTU)</h1>
+            <h1></h1>
             <meta itemprop="price" content="899.90">
             <meta itemprop="availability" content="OutOfStock">
         ''')
-        self.assertEqual(direkt_angebote(seite, "Shop", URL, produkt=produkt), [
-            Angebot("Shop", URL, Decimal("899.90"), None, False),
-        ])
-        seite.h1.string = "Midea PortaSplit Cool Neo (8.000 BTU)"
-        with self.assertRaises(Quellenfehler):
-            direkt_angebote(seite, "Shop", URL, produkt=produkt)
+        erwartetes_angebot = Angebot("Shop", URL, Decimal("899.90"), None, False)
+        for produkt_id in ("portasplit", IMPORT_PRODUKT_ID):
+            with self.subTest(produkt_id=produkt_id):
+                importiert = produkt | {"id": produkt_id}
+                seite.h1.string = "Midea PortaSplit Mobile Klimaanlage (8.000 BTU)"
+                self.assertEqual(direkt_angebote(seite, "Shop", URL, produkt=importiert), [erwartetes_angebot])
+                seite.h1.string = "Midea PortaSplit Cool Neo (8.000 BTU)"
+                with self.assertRaises(Quellenfehler):
+                    direkt_angebote(seite, "Shop", URL, produkt=importiert)
+        seite.h1.string = "Klimaanlage"
+        self.assertEqual(direkt_angebote(seite, "Shop", URL, produkt=produkt | {"id": "manuell"}),
+                         [erwartetes_angebot])
 
     @patch("quellen.html_laden")
     def test_geizhals_adapter_nutzt_url_domain_und_versandfilter(self, laden):

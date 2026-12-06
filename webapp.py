@@ -13,6 +13,7 @@ from validierung import nummer_maskieren, produkt_validieren, quelle_validieren
 
 
 PORT = 8765
+DIENST_KENNUNG = "preiswaechter"
 WEBORDNER = Path(__file__).resolve().parent / "web"
 DATEIEN = {
     "/": ("index.html", "text/html; charset=utf-8"),
@@ -149,7 +150,7 @@ class Anfrage(BaseHTTPRequestHandler):
         store, service = self.server.store, self.server.service
         route = self.command, self.path
         if route == ("GET", "/api/gesundheit"):
-            return HTTPStatus.OK, {"dienst": "klima-preisbot"}
+            return HTTPStatus.OK, {"dienst": DIENST_KENNUNG}
         if route == ("GET", "/api/session"):
             return HTTPStatus.OK, {"csrf_token": self.server.csrf_token}
         if route == ("GET", "/api/dashboard"):
@@ -178,6 +179,8 @@ class Anfrage(BaseHTTPRequestHandler):
                 if produkt is None:
                     produkt = {key: gespeichert[key] for key in ("name", "ean", "suchbegriffe")}
                 produkt["id"] = produkt_id
+            if produkt is None:
+                raise ValueError("Bitte zuerst einen Produktnamen eingeben.")
             return HTTPStatus.OK, service.test_source(quelle, produkt)
         if route == ("POST", "/api/whatsapp/status"):
             return HTTPStatus.OK, service.whatsapp_status()

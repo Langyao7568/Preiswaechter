@@ -15,7 +15,7 @@ from ctypes import wintypes
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
-from webapp import PORT as WEB_PORT
+from webapp import DIENST_KENNUNG, PORT as WEB_PORT
 
 ORDNER = Path(__file__).resolve().parent
 SPERRDATEI = ORDNER / ".waechter.lock"
@@ -158,7 +158,10 @@ def ist_projektwaechter(prozess):
 
 def prozess_stoppen(prozess, pid, aeltere_version=False):
     # Bei fehlendem Zugriff darf der Rückfall für alte Versionen nicht greifen.
-    signal = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, f"Global\\PortaSplit-Waechter-{pid}")
+    signal = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, f"Global\\Preiswaechter-{pid}")
+    if not signal and ctypes.get_last_error() == ERROR_FILE_NOT_FOUND:
+        # Eine beim Update noch laufende Version kennt nur den früheren Namen.
+        signal = kernel32.OpenEventW(EVENT_MODIFY_STATE, False, f"Global\\PortaSplit-Waechter-{pid}")
     if not signal:
         fehler = ctypes.get_last_error()
         if not aeltere_version or fehler != ERROR_FILE_NOT_FOUND:
@@ -224,7 +227,10 @@ def oberflaeche_erreichbar():
     try:
         verbindung.request("GET", "/api/gesundheit")
         antwort = verbindung.getresponse()
-        return antwort.status == 200 and json.loads(antwort.read(256)) == {"dienst": "klima-preisbot"}
+        if antwort.status != 200:
+            return False
+        kennung = json.loads(antwort.read(256))
+        return kennung in ({"dienst": DIENST_KENNUNG}, {"dienst": "klima-preisbot"})
     except (OSError, HTTPException, ValueError):
         return False
     finally:

@@ -67,7 +67,7 @@ def bot_schutz(soup):
     }
 
 
-def direkt_angebote(soup, quelle, url, land="DE", versand_nach_de=True, *, produkt=None):
+def direkt_angebote(soup, quelle, url, land="DE", versand_nach_de=True, *, produkt):
     kennung = produktkennung(produkt)
     titel = text(soup.select_one("#productTitle, h1"))
     bereich = soup.select_one("main, [role=main]") or soup.body or soup
@@ -104,7 +104,7 @@ def mit_sichtbarem_preis(angebot, steuerpreise):
     return replace(angebot, preis=preis, gesamtpreis=gesamt, preis_netto=netto)
 
 
-def abrufen(quelle, url, land="DE", versand_nach_de=True, *, produkt=None):
+def abrufen(quelle, url, land="DE", versand_nach_de=True, *, produkt):
     url = http_url(url)
     if not url:
         raise Quellenfehler("ungültige HTTP(S)-Produkt-URL")

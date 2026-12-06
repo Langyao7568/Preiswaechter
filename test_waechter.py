@@ -15,12 +15,14 @@ from bs4 import BeautifulSoup
 from quellen import (
     Angebot, Quelle, Quellenfehler, abrufen, direkt_angebote, geizhals_angebote, html_laden, idealo_angebote, liefertext,
 )
+from quellen_strukturiert import produktkennung
 from test_hilfen import DatenordnerTestCase
 from waechter import (
-    PROBE_URL, alarmieren, einzelinstanz, in_projektumgebung_starten, main, pruefen, stoppereignis, treffer_suchen,
+    alarmieren, einzelinstanz, in_projektumgebung_starten, main, pruefen, stoppereignis, treffer_suchen,
 )
 
 URL = "https://shop.example.de/portasplit-cool"
+PRODUKT = {"id": "portasplit", "name": "Midea PortaSplit Cool", "ean": "4048164122301"}
 
 
 def html(inhalt):
@@ -39,7 +41,7 @@ class QuellenTests(DatenordnerTestCase):
                 "shippingDestination": {"addressCountry": {"@type": "Country", "name": "DE"}}}
         angebot = {"@type": "Offer", "price": "789.99", "priceCurrency": "EUR", "availability": "OutOfStock",
                    "shippingDetails": rate, "addOn": {"@type": "Offer", "price": 0, "availability": "InStock"}}
-        self.assertEqual(direkt_angebote(produktseite(angebot), "Saturn", URL), [
+        self.assertEqual(direkt_angebote(produktseite(angebot), "Saturn", URL, produkt=PRODUKT), [
             Angebot("Saturn", URL, Decimal("789.99"), Decimal("829.89"), False)
         ])
 
@@ -47,28 +49,28 @@ class QuellenTests(DatenordnerTestCase):
         angebot = {"@type": "Offer", "availability": "https://schema.org/InStoreOnly", "price": 899.99,
                    "shippingDetails": {"@id": "#shippingDetails_OnSitePickup"}}
         seite = produktseite(angebot, shippingDetails=[{"@id": "#shippingDetails_OnSitePickup", "shippingRate": {"value": 0}}])
-        [ergebnis] = direkt_angebote(seite, "OBI", URL)
+        [ergebnis] = direkt_angebote(seite, "OBI", URL, produkt=PRODUKT)
         self.assertIs(ergebnis.lieferbar, False)
         self.assertIsNone(ergebnis.gesamtpreis)
 
     def test_andere_ean_verhindert_alarm(self):
         seite = produktseite({"price": 123, "availability": "InStock"}, gtin13="4048164116478")
         with self.assertRaises(Quellenfehler):
-            direkt_angebote(seite, "OBI", URL)
+            direkt_angebote(seite, "OBI", URL, produkt=PRODUKT)
 
     def test_8000_btu_unterscheidet_portasplit_cool_ohne_zusatz_im_namen(self):
         angebot = {"price": 899, "availability": "OutOfStock"}
         seite = produktseite(angebot, name="Midea PortaSplit Mobiles Split-Klimagerät – 8.000 BTU", gtin13=None)
-        self.assertEqual(direkt_angebote(seite, "Evolar", URL)[0].preis, Decimal(899))
+        self.assertEqual(direkt_angebote(seite, "Evolar", URL, produkt=PRODUKT)[0].preis, Decimal(899))
         falsche_variante = produktseite(angebot, name="Midea PortaSplit Mobiles Split-Klimagerät – 12.000 BTU", gtin13=None)
         with self.assertRaises(Quellenfehler):
-            direkt_angebote(falsche_variante, "Evolar", URL)
+            direkt_angebote(falsche_variante, "Evolar", URL, produkt=PRODUKT)
 
     def test_neo_ohne_passende_ean_wird_nicht_als_cool_erkannt(self):
         angebot = {"price": 899, "availability": "InStock"}
         seite = produktseite(angebot, name="Midea PortaSplit-COOL-NEO-08WG 8000 BTU", gtin13=None)
         with self.assertRaises(Quellenfehler):
-            direkt_angebote(seite, "Beispielshop", URL)
+            direkt_angebote(seite, "Beispielshop", URL, produkt=PRODUKT)
 
     def test_eu_gesamtpreis_verwendet_versandrate_nach_deutschland(self):
         angebot = {"@type": "Offer", "price": "799.99", "priceCurrency": "EUR", "availability": "InStock",
@@ -78,22 +80,22 @@ class QuellenTests(DatenordnerTestCase):
                        {"shippingDestination": {"addressCountry": "DE"},
                         "shippingRate": {"value": "39.90", "currency": "EUR"}},
                    ]}
-        [ergebnis] = direkt_angebote(produktseite(angebot), "Beispielshop AT", URL, "AT", None)
+        [ergebnis] = direkt_angebote(produktseite(angebot), "Beispielshop AT", URL, "AT", None, produkt=PRODUKT)
         self.assertEqual(ergebnis.preis, Decimal("799.99"))
         self.assertEqual(ergebnis.gesamtpreis, Decimal("839.89"))
         self.assertIs(ergebnis.versand_nach_de, True)
 
-        [ausgeschlossen] = direkt_angebote(produktseite(angebot), "Beispielshop AT", URL, "AT", False)
+        [ausgeschlossen] = direkt_angebote(produktseite(angebot), "Beispielshop AT", URL, "AT", False, produkt=PRODUKT)
         self.assertIs(ausgeschlossen.versand_nach_de, False)
 
         angebot["shippingDetails"].pop()
-        [nur_inland] = direkt_angebote(produktseite(angebot), "Beispielshop AT", URL, "AT", None)
+        [nur_inland] = direkt_angebote(produktseite(angebot), "Beispielshop AT", URL, "AT", None, produkt=PRODUKT)
         self.assertEqual(nur_inland.preis, Decimal("799.99"))
         self.assertIsNone(nur_inland.gesamtpreis)
         self.assertIsNot(nur_inland.versand_nach_de, True)
 
         angebot["shippingDetails"].append({"shippingDestination": {"addressCountry": "DE"}, "doesNotShip": True})
-        [kein_de_versand] = direkt_angebote(produktseite(angebot), "Beispielshop AT", URL, "AT", True)
+        [kein_de_versand] = direkt_angebote(produktseite(angebot), "Beispielshop AT", URL, "AT", True, produkt=PRODUKT)
         self.assertIs(kein_de_versand.versand_nach_de, False)
         self.assertIsNone(kein_de_versand.gesamtpreis)
 
@@ -104,7 +106,7 @@ class QuellenTests(DatenordnerTestCase):
             <meta property="product:price:currency" content="EUR">
             <meta property="product:availability" content="in stock">
         ''')
-        [angebot] = direkt_angebote(seite, "Beispielshop FR", URL, "FR", True)
+        [angebot] = direkt_angebote(seite, "Beispielshop FR", URL, "FR", True, produkt=PRODUKT)
         self.assertEqual(angebot.preis, Decimal("879.90"))
         self.assertIsNone(angebot.gesamtpreis)
         self.assertIs(angebot.lieferbar, True)
@@ -130,7 +132,7 @@ class QuellenTests(DatenordnerTestCase):
               </div>
             </section>
         ''')
-        self.assertEqual(direkt_angebote(seite, "Beispielshop NL", URL, "NL", None), [
+        self.assertEqual(direkt_angebote(seite, "Beispielshop NL", URL, "NL", None, produkt=PRODUKT), [
             Angebot("Beispielshop NL", URL, Decimal("899.90"), Decimal("949.90"), True, versand_nach_de=True),
         ])
 
@@ -163,7 +165,7 @@ class QuellenTests(DatenordnerTestCase):
               <span class="productOffers-listItemOfferDeliveryTime">bis Mi., 2. Dez. bei dir</span>
             </div>
         ''')
-        self.assertEqual(idealo_angebote(seite, URL), [
+        self.assertEqual(idealo_angebote(seite, URL, kennung=produktkennung(PRODUKT)), [
             Angebot("Beispielshop", "https://shop.example.de/relocator/test", Decimal("1249.00"), Decimal("1279.00"), True)
         ])
 
@@ -172,7 +174,9 @@ class QuellenTests(DatenordnerTestCase):
             with self.subTest(preis=preis):
                 seite = produktseite({"price": str(preis) if preis is not None else None, "availability": "InStock",
                                       "seller": {"name": "Beispielshop"}})
-                self.assertEqual(idealo_angebote(seite, URL), [Angebot("Beispielshop", URL, preis, None, True)])
+                self.assertEqual(idealo_angebote(seite, URL, kennung=produktkennung(PRODUKT)), [
+                    Angebot("Beispielshop", URL, preis, None, True)
+                ])
 
     def test_negative_lieferangabe_hat_vorrang(self):
         self.assertIs(liefertext("Nicht lagernd, Lieferung am Donnerstag"), False)
@@ -190,7 +194,7 @@ class QuellenTests(DatenordnerTestCase):
     def test_captcha_ist_auch_bei_erfolgreichem_http_abruf_eine_blockade(self):
         seite = html('<form action="/errors/validateCaptcha"><input name="token"></form>')
         with patch("quellen.html_laden", return_value=(seite, URL)), self.assertRaises(Quellenfehler) as fehler:
-            abrufen("Beispielshop", URL)
+            abrufen("Beispielshop", URL, produkt=PRODUKT)
         self.assertTrue(fehler.exception.blockiert)
 
     def test_kasada_http_400_ist_eine_bot_sperre(self):
@@ -209,7 +213,7 @@ class QuellenTests(DatenordnerTestCase):
             Angebot("Shop AT", URL, Decimal(900), None, True, None),
             Angebot("Shop AT", URL, Decimal(900), Decimal(950), True, True),
         ]
-        ergebnisse = pruefen({quelle.name: quelle})
+        ergebnisse = pruefen({quelle.name: quelle}, produkt=PRODUKT)
         self.assertEqual([angebot.gesamtpreis for angebot in ergebnisse[quelle.name]], [Decimal(900), None, None, Decimal(950)])
 
     @patch("waechter.ausgeben")
@@ -218,7 +222,7 @@ class QuellenTests(DatenordnerTestCase):
     def test_quellenfehler_laesst_andere_quellen_weiterlaufen(self, uhr, abrufen, ausgeben):
         uhr.monotonic.return_value = 0
         abrufen.side_effect = [Quellenfehler("HTTP 403"), []]
-        self.assertEqual(pruefen({"idealo": URL, "OBI": URL, "Hornbach": ""}), {"OBI": []})
+        self.assertEqual(pruefen({"idealo": URL, "OBI": URL, "Hornbach": ""}, produkt=PRODUKT), {"OBI": []})
         self.assertEqual(ausgeben.call_count, 3)
         uhr.sleep.assert_called_once()
 
@@ -239,7 +243,7 @@ class QuellenTests(DatenordnerTestCase):
         abrufen.side_effect = antwort
         for sekunden in (0, 600, 1200, 4799):
             uhr.monotonic.return_value = sekunden
-            self.assertEqual(pruefen(quellen, sperren), {"OBI": []})
+            self.assertEqual(pruefen(quellen, sperren, produkt=PRODUKT), {"OBI": []})
 
         aufrufe = [aufruf.args[0] for aufruf in abrufen.call_args_list]
         self.assertEqual(aufrufe.count("Auslandsshop"), 3)
@@ -249,19 +253,19 @@ class QuellenTests(DatenordnerTestCase):
         self.assertIn("403", meldungen)
 
         uhr.monotonic.return_value = 4800
-        self.assertEqual(pruefen(quellen, sperren), {"OBI": []})
+        self.assertEqual(pruefen(quellen, sperren, produkt=PRODUKT), {"OBI": []})
         uhr.monotonic.return_value = 8399
-        self.assertEqual(pruefen(quellen, sperren), {"OBI": []})
+        self.assertEqual(pruefen(quellen, sperren, produkt=PRODUKT), {"OBI": []})
         self.assertEqual(sum(aufruf.args[0] == "Auslandsshop" for aufruf in abrufen.call_args_list), 4)
 
         blockiert = False
         uhr.monotonic.return_value = 8400
-        self.assertEqual(pruefen(quellen, sperren), {"Auslandsshop": [], "OBI": []})
+        self.assertEqual(pruefen(quellen, sperren, produkt=PRODUKT), {"Auslandsshop": [], "OBI": []})
         blockiert = True
         abrufen.reset_mock()
         for sekunden in (9000, 9600):
             uhr.monotonic.return_value = sekunden
-            self.assertEqual(pruefen(quellen, sperren), {"OBI": []})
+            self.assertEqual(pruefen(quellen, sperren, produkt=PRODUKT), {"OBI": []})
         self.assertEqual(sum(aufruf.args[0] == "Auslandsshop" for aufruf in abrufen.call_args_list), 2)
 
 
@@ -352,13 +356,21 @@ class ZustandsTests(DatenordnerTestCase):
 
 
 class EinmallaufTests(DatenordnerTestCase):
+    def test_frische_installation_ruft_ohne_produkt_keine_quellen_ab(self):
+        with (patch("sys.argv", ["waechter.py", "--einmal", "--nur-abfragen"]),
+              patch("waechter.pruefen") as pruefung, patch("waechter.ausgeben")):
+            self.assertEqual(main(), 0)
+        pruefung.assert_not_called()
+        self.assertEqual(list(self.ordner.iterdir()), [])
+
     def test_nur_abfragen_prueft_quellen_ohne_zustand_und_benachrichtigungen(self):
         quellen = {"OBI": Quelle("OBI", URL, "DE", True)}
-        config = {"whatsapp_modus": "lokal"}
+        config = {"name": PRODUKT["name"], "ean": PRODUKT["ean"], "preis_max": 1000, "quellen": {"OBI": URL},
+                  "whatsapp_modus": "lokal"}
         angebot = Angebot("OBI", URL, Decimal(799), Decimal(839), True)
         with (
             patch("sys.argv", ["waechter.py", "--einmal", "--nur-abfragen"]),
-            patch("waechter.config_laden", return_value=(Decimal(1000), 600, quellen, config)),
+            patch("waechter.config_lesen", return_value=config),
             patch("waechter.LOGGER"),
             patch("waechter.ausgeben"),
             patch("waechter.pruefen", return_value={"OBI": [angebot]}) as pruefung,
@@ -370,6 +382,7 @@ class EinmallaufTests(DatenordnerTestCase):
             self.assertEqual(main(), 0)
         pruefung.assert_called_once()
         self.assertEqual(pruefung.call_args.args[0], quellen)
+        self.assertEqual(pruefung.call_args.kwargs["produkt"]["name"], config["name"])
         sperre.assert_not_called()
         laden.assert_not_called()
         speichern.assert_not_called()
@@ -379,15 +392,13 @@ class EinmallaufTests(DatenordnerTestCase):
 
 class HintergrundTests(DatenordnerTestCase):
     def test_einmallauf_schreibt_ohne_standardausgabe_ins_log(self):
-        quellen = {
-            "OBI": Quelle("OBI", URL, "DE", True),
-            "Otto": Quelle("Otto", "https://otto.example.de/portasplit-cool", "DE", True),
-        }
+        config = {"name": PRODUKT["name"], "preis_max": 1000,
+                  "quellen": {"OBI": URL, "Otto": "https://otto.example.de/portasplit-cool"}}
         with (
             patch("sys.argv", ["waechter.py", "--einmal"]),
             patch("sys.stdout", None),
             patch("sys.stderr", None),
-            patch("waechter.config_laden", return_value=(Decimal(1000), 600, quellen, {})),
+            patch("waechter.config_lesen", return_value=config),
             patch("waechter.abrufen", side_effect=[RuntimeError("Testfehler"), []]),
         ):
             self.assertEqual(main(), 0)
@@ -429,7 +440,7 @@ class HintergrundTests(DatenordnerTestCase):
             self.assertEqual(sperrdatei.read(), f"{os.getpid()}\n".encode("ascii"))
             self.assertFalse(stoppen())
 
-            handle = _winapi.OpenEventW(0x0002, False, f"Global\\PortaSplit-Waechter-{os.getpid()}")
+            handle = _winapi.OpenEventW(0x0002, False, f"Global\\Preiswaechter-{os.getpid()}")
             try:
                 _winapi.SetEvent(handle)
                 self.assertTrue(stoppen())
@@ -460,7 +471,7 @@ class WhatsAppTests(DatenordnerTestCase):
         self.fehlerausgabe = self.enterContext(redirect_stderr(io.StringIO()))
 
     def treffer(self, config):
-        alarmieren(self.angebot, config)
+        alarmieren(PRODUKT["name"], self.angebot, config)
 
     def probe(self, config):
         with (
@@ -491,7 +502,8 @@ class WhatsAppTests(DatenordnerTestCase):
             self.assertIn(bestandteil, meldung)
 
     def test_unvollstaendige_konfiguration_sendet_nichts(self):
-        for config in ({}, {"whatsapp_empfaenger": ""}, {"whatsapp_modus": "aus", **self.lokal},
+        for config in ({}, {"whatsapp_empfaenger": ""}, {"whatsapp_empfaenger": "+49XXXXXXXXXX"},
+                       {"whatsapp_modus": "aus", **self.lokal},
                        {"whatsapp_telefon": self.telefon, "whatsapp_apikey": self.apikey},
                        {"whatsapp_modus": "callmebot", "whatsapp_telefon": self.telefon},
                        {"whatsapp_modus": "callmebot", "whatsapp_apikey": self.apikey}):
@@ -547,7 +559,7 @@ class WhatsAppTests(DatenordnerTestCase):
             with self.subTest(preis=preis):
                 self.sendezeit.unlink(missing_ok=True)
                 angebot = replace(self.angebot, preis=preis, gesamtpreis=None)
-                alarmieren(angebot, self.lokal)
+                alarmieren(PRODUKT["name"], angebot, self.lokal)
                 self.assertIn(hinweis, self.popup.call_args.args[1])
                 meldung = self.node.call_args.kwargs["input"]
                 self.assertIn(hinweis, meldung)
@@ -601,7 +613,7 @@ class WhatsAppTests(DatenordnerTestCase):
         self.assertIn(hinweis, "\n".join(log.output))
 
     def test_fehlgeschlagene_whatsapp_treffer_werden_bis_zum_erfolg_erneut_versucht(self):
-        quellen = {"OBI": Quelle("OBI", URL, "DE", True)}
+        config = {"name": PRODUKT["name"], "preis_max": 1000, "quellen": {"OBI": URL}} | self.lokal
         guenstiger = replace(self.angebot, gesamtpreis=Decimal("919.89"))
         noch_guenstiger = replace(self.angebot, gesamtpreis=Decimal("909.89"))
         runden = (
@@ -616,7 +628,7 @@ class WhatsAppTests(DatenordnerTestCase):
         )
         with (
             patch("sys.argv", ["waechter.py", "--einmal"]),
-            patch("waechter.config_laden", return_value=(Decimal(1000), 600, quellen, self.lokal)),
+            patch("waechter.config_lesen", return_value=config),
             patch("waechter.stoppereignis") as stoppereignis,
             patch("waechter.pruefen") as pruefung,
             patch("waechter.time.time") as uhr,
@@ -660,8 +672,8 @@ class WhatsAppTests(DatenordnerTestCase):
         self.node.assert_called_once()
         self.aufruf.assert_not_called()
         meldung = self.node.call_args.kwargs["input"]
-        for bestandteil in ("OBI", "899,99 €", "Beispielpreis", PROBE_URL):
-            self.assertIn(bestandteil, meldung)
+        self.assertEqual(meldung, "Testnachricht vom Preiswächter.")
+        self.popup.assert_called_with("Preiswächter · Test", meldung)
 
 
 if __name__ == "__main__":

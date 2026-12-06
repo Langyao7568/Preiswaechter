@@ -7,6 +7,8 @@ from urllib.parse import urlsplit
 
 
 WHATSAPP_MODI = ("lokal", "callmebot", "aus")
+WHATSAPP_PLATZHALTER = "+49XXXXXXXXXX"
+IMPORT_PRODUKT_ID = "importiert"
 TELEFONNUMMER = re.compile(r"\+?[1-9][0-9]{6,14}")
 DOMAINTEIL = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", re.I)
 
@@ -129,6 +131,18 @@ def produkt_validieren(daten):
         raise ValueError("Jede Quelle eines Produkts braucht einen eindeutigen Namen und eine eindeutige ID.")
     return {"name": name, "aktiv": aktiv, "preis_max": preis, "ean": ean.strip(), "suchbegriffe": suchbegriffe,
             "quellen": quellen, "empfaenger": empfaenger_validieren(daten.get("empfaenger", []))}
+
+
+def produkt_aus_config(config):
+    produkt = {feld: config[feld] for feld in ("name", "aktiv", "preis_max", "ean", "suchbegriffe", "quellen")
+               if feld in config}
+    if not produkt:
+        return None
+    quellen = produkt.get("quellen")
+    if isinstance(quellen, dict):
+        produkt["quellen"] = [{"name": name, "url": url, "land": "DE", "versand_nach_de": True}
+                             for name, url in quellen.items()]
+    return produkt_validieren(produkt)
 
 
 def einstellungen_validieren(daten):

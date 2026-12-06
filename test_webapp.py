@@ -60,7 +60,7 @@ class WebappTests(DatenordnerTestCase):
         self.assertEqual(self.anfrage("GET", "/stil.css")[0], 200)
         self.assertEqual(self.anfrage("GET", "/farbschema.js")[0], 200)
         self.assertEqual(self.anfrage("GET", "/oberflaeche.js")[0], 200)
-        self.assertEqual(self.json_anfrage("GET", "/api/gesundheit"), (200, {"dienst": "klima-preisbot"}))
+        self.assertEqual(self.json_anfrage("GET", "/api/gesundheit"), (200, {"dienst": "preiswaechter"}))
         self.assertEqual(self.json_anfrage("GET", "/api/dashboard")[1]["produkte"], [])
         self.assertEqual(self.anfrage("GET", "/config.json")[0], 404)
 
@@ -151,6 +151,8 @@ class WebappTests(DatenordnerTestCase):
         for url in ("file:///config.json", "ftp://shop.example/geraet", "https://name:pass@shop.example/geraet"):
             with self.subTest(url=url):
                 self.assertEqual(self.json_anfrage("POST", pfad, {"quelle": {"url": url}})[0], 400)
+        self.assertEqual(self.json_anfrage("POST", pfad, {"quelle": PRODUKT["quellen"][0]}),
+                         (400, {"fehler": "Bitte zuerst einen Produktnamen eingeben."}))
         self.service.test_source.assert_not_called()
         for daten in ({"preis_max": 0}, {"ean": "-123"}, {"empfaenger": ["keine Rufnummer"]}):
             self.assertEqual(self.json_anfrage("POST", "/api/produkte", PRODUKT | daten)[0], 400)

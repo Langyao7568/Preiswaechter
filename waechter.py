@@ -48,6 +48,7 @@ if __name__ == "__main__":
 
 try:
     from quellen import Quelle, Quellenfehler, abrufen, geld, http_url
+    from validierung import IMPORT_PRODUKT_ID, WHATSAPP_PLATZHALTER, produkt_aus_config
     from webapp import PORT as WEB_PORT
 except ModuleNotFoundError as exc:
     if __name__ != "__main__" or exc.name != "bs4":
@@ -55,8 +56,7 @@ except ModuleNotFoundError as exc:
     sys.exit("Abhängigkeiten fehlen. Bitte start.bat ausführen.")
 
 LOGGER = logging.getLogger("waechter")
-PRODUKT = "Midea PortaSplit Cool"
-PROBE_URL = "https://www.obi.de/p/2191158911022/midea-split-klimaanlage-portasplit-cool-mobil-weissgrau"
+TESTNACHRICHT = "Testnachricht vom Preiswächter."
 WHATSAPP_MINDESTABSTAND = 120
 WHATSAPP_PROZESS_TIMEOUT = 65
 WHATSAPP_FEHLERTEXTE = {
@@ -92,47 +92,24 @@ def ausgeben(meldung, stufe=logging.INFO):
 
 
 def config_lesen():
-    config = json.loads((ORDNER / "config.json").read_text(encoding="utf-8-sig"), parse_float=Decimal)
+    try:
+        config = json.loads((ORDNER / "config.json").read_text(encoding="utf-8-sig"), parse_float=Decimal)
+    except FileNotFoundError:
+        return {}
     if not isinstance(config, dict):
         raise ValueError("config.json muss ein JSON-Objekt enthalten")
     return config
 
 
-def config_laden():
-    config = config_lesen()
-    preis_max = geld(config.get("preis_max", 1299))
-    intervall = geld(config.get("intervall_minuten", 10))
-    if preis_max is None or preis_max <= 0:
-        raise ValueError("preis_max muss eine positive Zahl in Euro sein")
-    sekunden = float(intervall) * 60 if intervall is not None else 0
-    if not math.isfinite(sekunden) or sekunden <= 0:
-        raise ValueError("intervall_minuten muss eine positive Zahl sein")
-    return preis_max, sekunden, quellen_laden(config.get("quellen")), config
-
-
 def quellen_laden(eintraege):
-    if isinstance(eintraege, dict) and eintraege:
-        return {name: Quelle(name, url, "DE", True) for name, url in eintraege.items()}
-    if not isinstance(eintraege, list) or not eintraege:
-        raise ValueError("quellen muss eine Liste mit Produktquellen sein")
-    quellen = {}
-    for eintrag in eintraege:
-        if not isinstance(eintrag, dict):
-            raise ValueError("Jede Quelle muss ein JSON-Objekt sein")
-        name, url, land, versand = (eintrag.get(feld) for feld in ("name", "url", "land", "versand_nach_de"))
-        if not isinstance(name, str) or not name.strip() or name in quellen:
-            raise ValueError("Jede Quelle braucht einen eindeutigen Namen")
-        if not http_url(url):
-            raise ValueError(f"{name} braucht eine gültige HTTP(S)-Produkt-URL")
-        if not isinstance(land, str) or not re.fullmatch(r"[A-Z]{2}", land):
-            raise ValueError(f"{name} braucht einen zweistelligen Ländercode")
-        if not isinstance(versand, bool) and versand != "unbekannt":
-            raise ValueError(f"{name}: versand_nach_de muss true, false oder 'unbekannt' sein")
-        grenze = geld(eintrag.get("versandfrei_ab_de"))
-        if "versandfrei_ab_de" in eintrag and (grenze is None or versand is not True):
-            raise ValueError(f"{name}: versandfrei_ab_de braucht einen Betrag in Euro und bestätigten DE-Versand")
-        quellen[name] = Quelle(name, url, land, versand if isinstance(versand, bool) else None, grenze)
-    return quellen
+    return {
+        quelle["name"]: Quelle(
+            quelle["name"], quelle["url"], quelle["land"],
+            None if quelle["versand_nach_de"] == "unbekannt" else quelle["versand_nach_de"],
+            geld(quelle.get("versandfrei_ab_de")),
+        )
+        for quelle in eintraege
+    }
 
 
 def zustand_laden(pfad):
@@ -178,7 +155,7 @@ def stoppereignis(sperr_pfad):
     import _winapi
 
     pid = os.getpid()
-    ereignis = _winapi.CreateEventW(0, True, False, f"Global\\PortaSplit-Waechter-{pid}")
+    ereignis = _winapi.CreateEventW(0, True, False, f"Global\\Preiswaechter-{pid}")
 
     def stoppen(sekunden=0):
         ende = time.monotonic() + sekunden
@@ -240,10 +217,10 @@ def angebotszeile(angebot):
     return f"{' '.join(angebot.haendler.split())} | {angebotspreis(angebot)} | {status}{zustand}"
 
 
-def toast_anzeigen(titel, meldung, url):
+def toast_anzeigen(titel, meldung, url=None):
     from windows_toasts import InteractableWindowsToaster, Toast, ToastAudio
 
-    toaster = InteractableWindowsToaster("PortaSplit-Wächter")
+    toaster = InteractableWindowsToaster("Preiswächter")
     toaster.show_toast(Toast([titel, meldung], audio=ToastAudio(), launch_action=url))
 
 
@@ -319,7 +296,7 @@ def whatsapp_senden(config, meldung, *, datenordner=None, kopplung_melden=None):
         return True
     if modus == "lokal":
         telefon = config.get("whatsapp_empfaenger", "")
-        if isinstance(telefon, str) and not telefon.strip():
+        if isinstance(telefon, str) and telefon.strip() in {"", WHATSAPP_PLATZHALTER}:
             return True
         if not isinstance(telefon, str) or not re.fullmatch(r"\+?[1-9][0-9]{6,14}", telefon.strip()):
             LOGGER.warning("WhatsApp-Versand fehlgeschlagen (ungültige Empfängernummer)")
@@ -330,7 +307,7 @@ def whatsapp_senden(config, meldung, *, datenordner=None, kopplung_melden=None):
         if not isinstance(telefon, str) or not isinstance(apikey, str):
             LOGGER.warning("WhatsApp-Versand fehlgeschlagen (ungültige CallMeBot-Konfiguration)")
             return False
-        if not telefon.strip() or not apikey.strip():
+        if telefon.strip() in {"", WHATSAPP_PLATZHALTER} or not apikey.strip():
             return True
     else:
         LOGGER.warning("WhatsApp-Versand fehlgeschlagen (ungültiger Modus)")
@@ -367,8 +344,8 @@ def whatsapp_senden(config, meldung, *, datenordner=None, kopplung_melden=None):
     return gesendet
 
 
-def whatsapp_treffer_senden(angebot, config):
-    return whatsapp_senden(config, f"{PRODUKT}\n{angebotszeile(angebot)}\n{angebot.url}")
+def whatsapp_treffer_senden(produktname, angebot, config):
+    return whatsapp_senden(config, f"{produktname}\n{angebotszeile(angebot)}\n{angebot.url}")
 
 
 def treffer_anzeigen(produktname, angebot, config):
@@ -396,12 +373,12 @@ def treffer_anzeigen(produktname, angebot, config):
             ausgeben(f"Telegram fehlgeschlagen ({type(exc).__name__})", logging.WARNING)
 
 
-def alarmieren(angebot, config):
-    treffer_anzeigen(PRODUKT, angebot, config)
-    return whatsapp_treffer_senden(angebot, config)
+def alarmieren(produktname, angebot, config):
+    treffer_anzeigen(produktname, angebot, config)
+    return whatsapp_treffer_senden(produktname, angebot, config)
 
 
-def pruefen(quellen, sperren=None, stoppen=None):
+def pruefen(quellen, sperren=None, stoppen=None, *, produkt):
     if sperren is None:
         sperren = {}
     ergebnisse = {}
@@ -427,7 +404,7 @@ def pruefen(quellen, sperren=None, stoppen=None):
         if domain in letzter_abruf and (pause := DOMAIN_PAUSE - (jetzt - letzter_abruf[domain])) > 0:
             time.sleep(pause)
         try:
-            angebote = abrufen(quelle.name, url, quelle.land, quelle.versand_nach_de)
+            angebote = abrufen(quelle.name, url, quelle.land, quelle.versand_nach_de, produkt=produkt)
             if quelle.versandfrei_ab_de is not None:
                 angebote = [replace(a, gesamtpreis=a.preis) if a.versand_nach_de is True and not a.preis_netto
                             and a.gesamtpreis is None and a.preis is not None and a.preis >= quelle.versandfrei_ab_de
@@ -627,64 +604,61 @@ def main():
     if args.test_benachrichtigung:
         popup_status = 0
         try:
-            toast_anzeigen(f"Test · {PRODUKT}", "OBI · 899,99 € (Beispielpreis)\n" + PROBE_URL, PROBE_URL)
+            toast_anzeigen("Preiswächter · Test", TESTNACHRICHT)
         except Exception as exc:
             ausgeben(f"Probe-Popup fehlgeschlagen ({exc})", logging.ERROR)
             popup_status = 1
         else:
-            ausgeben(f"Windows-Probe-Popup ausgelöst — OBI | 899,99 € (Beispielpreis) | {PROBE_URL}")
+            ausgeben("Windows-Probe-Popup ausgelöst.")
         try:
             config = config_lesen()
-        except FileNotFoundError:
-            pass
         except (OSError, ValueError):
             LOGGER.warning("WhatsApp-Probe übersprungen (config.json konnte nicht gelesen werden)")
         else:
-            whatsapp_senden(
-                config, f"Test · {PRODUKT}\nOBI | 899,99 € inkl. Versand (Beispielpreis) | lieferbar ja\n{PROBE_URL}",
-            )
+            whatsapp_senden(config, TESTNACHRICHT)
         return popup_status
 
     try:
-        preis_max, intervall, quellen, config = config_laden()
+        config = config_lesen()
+        produkt = produkt_aus_config(config)
+        if produkt is None or not produkt["aktiv"]:
+            ausgeben("Kein aktives Produkt konfiguriert.")
+            return 0
+        produkt["id"] = IMPORT_PRODUKT_ID
+        preis_max = geld(produkt["preis_max"])
+        produktname = produkt["name"]
+        quellen = quellen_laden(produkt["quellen"])
         if args.nur_abfragen:
-            ausgeben(f"{PRODUKT} — Preisgrenze {euro(preis_max)} (nur Abfrage)")
-            pruefen(quellen)
+            ausgeben(f"{produktname} — Preisgrenze {euro(preis_max)} (nur Abfrage)")
+            pruefen(quellen, produkt=produkt)
             return 0
         with stoppereignis(sperr_pfad) as stoppen:
             zustand = zustand_laden(zustand_pfad)
             zustand["quellen"] = {name: s for name, s in zustand["quellen"].items() if name in quellen
                                   and http_url(quellen[name].url) and quellen[name].versand_nach_de is not False}
-            ausgeben(f"{PRODUKT} — Preisgrenze {euro(preis_max)}")
-            sperren = {}
-            while not stoppen():
-                beginn = time.monotonic()
-                ergebnisse = pruefen(quellen, sperren, stoppen)
+            ausgeben(f"{produktname} — Preisgrenze {euro(preis_max)}")
+            ergebnisse = pruefen(quellen, stoppen=stoppen, produkt=produkt) if not stoppen() else {}
+            if stoppen():
+                ausgeben("Wächter beendet.")
+                return 0
+            whatsapp_offen = zustand.setdefault("whatsapp_offen", {})
+            for key, angebot in treffer_suchen(ergebnisse, zustand, preis_max):
+                if key in whatsapp_offen:
+                    gesendet = whatsapp_treffer_senden(produktname, angebot, config)
+                else:
+                    gesendet = alarmieren(produktname, angebot, config)
+                if gesendet:
+                    whatsapp_offen.pop(key, None)
+                    preis = angebot.vergleichspreis
+                    zustand["gemeldet"][key] = str(preis) if preis is not None else None
+                else:
+                    whatsapp_offen[key] = True
                 if stoppen():
                     break
-                whatsapp_offen = zustand.setdefault("whatsapp_offen", {})
-                for key, angebot in treffer_suchen(ergebnisse, zustand, preis_max):
-                    if key in whatsapp_offen:
-                        gesendet = whatsapp_treffer_senden(angebot, config)
-                    else:
-                        gesendet = alarmieren(angebot, config)
-                    if gesendet:
-                        whatsapp_offen.pop(key, None)
-                        preis = angebot.vergleichspreis
-                        zustand["gemeldet"][key] = str(preis) if preis is not None else None
-                    else:
-                        whatsapp_offen[key] = True
-                    if stoppen():
-                        break
-                try:
-                    zustand_speichern(zustand_pfad, zustand)
-                except OSError as exc:
-                    ausgeben(f"state.json konnte nicht gespeichert werden ({exc})", logging.ERROR)
-                if args.einmal:
-                    return 0
-                if stoppen(max(0, intervall - (time.monotonic() - beginn))):
-                    break
-            ausgeben("Wächter beendet.")
+            try:
+                zustand_speichern(zustand_pfad, zustand)
+            except OSError as exc:
+                ausgeben(f"state.json konnte nicht gespeichert werden ({exc})", logging.ERROR)
             return 0
     except KeyboardInterrupt:
         ausgeben("Wächter beendet.")

@@ -1,163 +1,21 @@
 {
-  "preis_max": 1000,
+  "name": "Schreibtischleuchte Lichterfink",
+  "preis_max": 45,
   "intervall_minuten": 30,
   "quellen": [
     {
-      "name": "Geizhals",
-      "url": "https://geizhals.de/midea-comfee-portasplit-cool-mobile-split-klimaanlage-10002696-a3789839.html?t=v&hloc=de",
+      "name": "Beispielshop",
+      "url": "https://www.example.com/beispielshop/lichterfink",
       "land": "DE",
       "versand_nach_de": true
     },
     {
-      "name": "idealo",
-      "url": "https://www.idealo.de/preisvergleich/OffersOfProduct/210261557_-portasplit-cool-2-35kw-midea.html",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "OBI",
-      "url": "https://www.obi.de/p/2191158911022/midea-split-klimaanlage-portasplit-cool-mobil-weissgrau",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Amazon.de",
-      "url": "https://www.amazon.de/dp/B0GXDWTFR5",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "MediaMarkt",
-      "url": "https://www.mediamarkt.de/de/product/_midea-portasplit-cool-split-klimaanlage-weissgrau-max-raumgrosse-70-m-3035466.html",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Saturn",
-      "url": "https://www.saturn.de/de/product/_midea-portasplit-cool-split-klimaanlage-weissgrau-max-raumgrosse-70-m-3035466.html",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Bauhaus",
-      "url": "https://www.bauhaus.info/p/33946696",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "produktebilliger.de",
-      "url": "https://www.produktebilliger.de/products/midea-portasplit-cool-2-35kw-sofort-verfugbar",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "EURONICS",
-      "url": "https://www.euronics.de/haus-und-haushalt/heizen-lueften-kuehlen/kuehlen/split-klimageraete/portasplit-cool-mobiles-split-klimageraet-4065465380018",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "HUSATECH",
-      "url": "https://husatech.de/MIDEA-PortaSplit-Cool",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Heizung-Billiger",
-      "url": "https://heizung-billiger.de/768693-midea-portasplit-cool-mobile-klimaanlage-klimasplitgerat-weiss-grau-max-raumgrosse-70-m-eek-a-midea-92020620z0061-4048164122301.html",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Jurasol24",
-      "url": "https://www.jurasol24.de/midea-portasplit-cool-mobile-split-klimaanlage-235kw.html",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "PV-Sales24",
-      "url": "https://pv-sales24.de/products/midea-portasplit-cool",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Solisar",
-      "url": "https://www.solisar.solar/products/midea-portasplit-cool-mobile-split-klimaanlage-ohne-installation-2-35-kw-a-bis-28-m",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Joybuy",
-      "url": "https://m.joybuy.de/dp/midea-portasplit-cool-tragbare-splitklimaanlage-8000/100607335",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "eBay.de",
-      "url": "https://www.ebay.de/itm/188595748633",
-      "land": "DE",
-      "versand_nach_de": true
-    },
-    {
-      "name": "0815.eu",
-      "url": "https://www.0815.eu/Haushalt-Kueche/Wohnen/Klima-Ventilatoren/Split-Klimageraete/Midea-PortaSplit8K/656882745",
+      "name": "Musterhandel",
+      "url": "https://www.example.com/musterhandel/lichterfink",
       "land": "AT",
-      "versand_nach_de": true,
-      "versandfrei_ab_de": 50
-    },
-    {
-      "name": "OBI.at",
-      "url": "https://www.obi.at/p/4593455/midea-split-klimaanlage-portasplit-cool-mobil-weissgrau",
-      "land": "AT",
-      "versand_nach_de": false
-    },
-    {
-      "name": "Geizhals.at",
-      "url": "https://geizhals.at/midea-comfee-portasplit-cool-mobile-split-klimaanlage-10002696-a3789839.html?t=v&hloc=at&hloc=de",
-      "land": "AT",
-      "versand_nach_de": "unbekannt"
-    },
-    {
-      "name": "idealo.fr",
-      "url": "https://www.idealo.fr/prix/210261557/midea-portasplit-cool-2-35kw.html",
-      "land": "FR",
-      "versand_nach_de": "unbekannt"
-    },
-    {
-      "name": "idealo.it",
-      "url": "https://www.idealo.it/confronta-prezzi/210261557/midea-portasplit-cool-2-35kw.html",
-      "land": "IT",
-      "versand_nach_de": "unbekannt"
-    },
-    {
-      "name": "idealo.es",
-      "url": "https://www.idealo.es/precios/210261557/midea-portasplit-cool-2-35kw.html",
-      "land": "ES",
-      "versand_nach_de": "unbekannt"
-    },
-    {
-      "name": "AircoZonderstek",
-      "url": "https://www.aircozonderstek.nl/product/midea-portasplit-mobiele-airco-wifi-koelen-2-35-kw/",
-      "land": "NL",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Evolar",
-      "url": "https://www.evolarshop.de/midea-portasplit-mobiele-split-airco-12000btu-koelen-verwarmen-3",
-      "land": "NL",
-      "versand_nach_de": true
-    },
-    {
-      "name": "Amazon.nl",
-      "url": "https://www.amazon.nl/Midea-Portasplit-Mobiele-airconditioning-koeling/dp/B0GXDWTFR5",
-      "land": "NL",
       "versand_nach_de": "unbekannt"
     }
   ],
-  "telegram_token": "",
-  "telegram_chat_id": "",
   "whatsapp_modus": "lokal",
-  "whatsapp_empfaenger": "+49XXXXXXXXXX",
-  "whatsapp_telefon": "",
-  "whatsapp_apikey": ""
+  "whatsapp_empfaenger": "+49XXXXXXXXXX"
 }

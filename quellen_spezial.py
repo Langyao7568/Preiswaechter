@@ -7,7 +7,7 @@ from decimal import Decimal
 from urllib.parse import parse_qsl, urlencode, urlsplit
 
 from quellen_strukturiert import (
-    EURO, KEINE_NEUWARE, PORTASPLIT_KENNUNG, VORBESTELLUNG, Angebot, Quellenfehler, euro_im_text, geld, http_url,
+    EURO, KEINE_NEUWARE, VORBESTELLUNG, Angebot, Quellenfehler, euro_im_text, geld, http_url,
     jsonld_knoten, lieferdatum_im_text, liefertext, schema_angebote, schema_typ, sichtbare_steuerpreise,
     sichtbaren_preis_abgleichen, text,
 )
@@ -132,7 +132,7 @@ def geizhals_angebote(soup, url, land="DE", versand_nach_de=True):
     return angebote
 
 
-def idealo_angebote(soup, url, quelle="idealo", land="DE", versand_nach_de=True, *, kennung=PORTASPLIT_KENNUNG):
+def idealo_angebote(soup, url, quelle="idealo", land="DE", versand_nach_de=True, *, kennung):
     knoten = list(jsonld_knoten(soup))
     produkte = [d for d in knoten if schema_typ(d, "product") and kennung.schema_passt(d)]
     strukturierte_angebote = [a for a in schema_angebote(produkte, knoten, quelle, url, land, versand_nach_de)
