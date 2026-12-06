@@ -1,0 +1,5 @@
+# HTTP-Oberfläche und SQLite verwenden die Python-Standardbibliothek.
+beautifulsoup4>=4.13,<5
+Windows-Toasts>=1.4,<2; sys_platform == "win32"
+pystray>=0.19.5,<0.20; sys_platform == "win32"
+Pillow>=12,<13; sys_platform == "win32"
